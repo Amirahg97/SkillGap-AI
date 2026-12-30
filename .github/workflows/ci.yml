@@ -24,5 +24,7 @@ jobs:
         run: python -m compileall -q agents api.py skillgap_ai.py examples tests
       - name: Run offline agent tests
         run: python -m unittest discover -s tests -v
+      - name: Verify portfolio demo results
+        run: python -m examples.build_portfolio_demo --check
       - name: Run synthetic demo
         run: python -m examples.offline_demo

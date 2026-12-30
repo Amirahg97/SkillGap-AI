@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive offline demonstration of SkillGap AI's deterministic skill-gap analysis with fictional profiles and roles.">
+<title>SkillGap AI — Interactive Portfolio Demo</title>
+<link rel="stylesheet" href="styles.css">
+<script src="results.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner">
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">SG</span><span>SkillGap<span class="brand-ai"> AI</span><small>Career intelligence</small></span></a>
+  <a class="repo" href="https://github.com/Amirahg97/SkillGap-AI" target="_blank" rel="noopener noreferrer">View GitHub repository</a>
+</div></header>
+<main>
+  <section class="intro">
+    <div><p class="eyebrow">INTERACTIVE PORTFOLIO DEMO</p><h1>Know your skills.<br><span>Find your next step.</span></h1><p class="intro-copy">Compare a fictional candidate with a role and examine real, precomputed results from the project's Python Gap Analyzer.</p></div>
+    <aside class="note"><strong>Offline · synthetic data</strong><p>Choose from nine sample combinations. No CV upload, account, external AI calls or API keys.</p></aside>
+  </section>
+  <section class="controls surface" aria-labelledby="choose-heading">
+    <h2 id="choose-heading">Compare a profile and a role</h2>
+    <div class="control-grid">
+      <div><label for="profile">Candidate profile</label><select id="profile"></select><p id="profile-desc" class="subtext"></p><div id="candidate-skills" class="chips"></div></div>
+      <div><label for="role">Target role</label><select id="role"></select><p class="subtext">Fictional job requirements</p><div id="role-skills" class="chips"></div></div>
+    </div>
+  </section>
+  <section id="report" class="report" aria-live="polite">
+    <div class="report-heading"><div><p class="eyebrow">ANALYSIS RESULTS</p><h2 id="result-heading">Skill coverage</h2></div><span class="method">Deterministic matching</span></div>
+    <div class="overview-grid">
+      <article class="surface score-card">
+        <h3>Required skill coverage</h3>
+        <div class="ring" id="ring"><div class="ring-inner"><strong id="score">—</strong><small>coverage</small></div></div>
+        <p id="count" class="count"></p>
+        <p class="subtext">Listed skills only. Not an assessment of proficiency or hiring probability.</p>
+      </article>
+      <article class="surface breakdown">
+        <h3>Required skills</h3>
+        <div class="bar" aria-hidden="true"><div id="bar-match"></div></div>
+        <div class="breakdown-row"><div><span class="dot matched"></span> Matched</div><strong id="matched-num">—</strong></div>
+        <div id="matched-list" class="chips"></div>
+        <div class="breakdown-row"><div><span class="dot missing"></span> Missing</div><strong id="missing-num">—</strong></div>
+        <div id="missing-list" class="chips"></div>
+        <div class="breakdown-row"><div><span class="dot evidence"></span> Matched without clear evidence</div><strong id="evidence-num">—</strong></div>
+        <div id="evidence-list" class="chips"></div>
+      </article>
+    </div>
+    <div class="detail-grid">
+      <article class="surface"><h3>Prioritized gaps</h3><p class="subtext">Mandatory gaps come first, followed by evidence and preferred skills.</p><ul id="priority-list" class="priority-list"></ul></article>
+      <article class="surface"><h3>Preferred skills</h3><div class="breakdown-row"><span>Matched</span><strong id="preferred-matched-num">—</strong></div><div id="preferred-matched" class="chips"></div><div class="breakdown-row"><span>Missing</span><strong id="preferred-missing-num">—</strong></div><div id="preferred-missing" class="chips"></div></article>
+    </div>
+  </section>
+  <section class="surface contribution">
+    <div><h2>Engineering contribution</h2><p>Amirah Alharbi contributed the <strong>Requirements Agent</strong> and <strong>Gap Analyzer</strong> to the original multi-agent team project. This personal fork adds offline tests, normalization safeguards and a reproducible sample dashboard.</p><a href="https://github.com/Amirahg97/SkillGap-AI/commit/f198165b3b2c27accb9961a522c8a89046f29859" target="_blank" rel="noopener noreferrer">Original contribution</a></div>
+    <div><h3>How the full system works</h3><ol><li>Profile Analyzer &amp; Job Scout</li><li>Requirements Agent</li><li>Deterministic Gap Analyzer</li><li>Career Coach &amp; Supervisor</li></ol><p class="subtext">Live LLM and job search are not part of this offline demonstration.</p></div>
+  </section>
+</main>
+<footer>SkillGap AI · Team project · Personal engineering fork by Amirah Alharbi</footer>
+<noscript>Enable JavaScript to use the interactive demo.</noscript>
+</body>
+</html>
