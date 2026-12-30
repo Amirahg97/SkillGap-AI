@@ -1,13 +1,19 @@
 "use strict";
 const byId = (id) => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = String(value); };
-const addOptions = (select, values) => {
+let language = "ar";
+const translate = (key) => LOCALES[language][key] ?? LOCALES.en[key] ?? key;
+const format = (key, values) => translate(key).replace(/\{(\w+)\}/g, (_, name) => String(values[name]));
+const addOptions = (select, values, prefix) => {
+  const selected = select.value;
+  select.replaceChildren();
   values.forEach((item) => {
     const option = document.createElement("option");
     option.value = item.id;
-    option.textContent = item.name;
+    option.textContent = translate(prefix + item.id);
     select.append(option);
   });
+  if (values.some(item => item.id === selected)) select.value = selected;
 };
 
 function renderChips(id, items, variant = "") {
@@ -16,13 +22,14 @@ function renderChips(id, items, variant = "") {
   if (items.length === 0) {
     const empty = document.createElement("span");
     empty.className = "empty";
-    empty.textContent = "None";
+    empty.textContent = translate("none");
     parent.append(empty);
     return;
   }
   for (const item of items) {
     const chip = document.createElement("span");
     chip.className = "chip " + variant;
+    chip.dir = "ltr";
     chip.textContent = item;
     parent.append(chip);
   }
@@ -32,15 +39,15 @@ function render() {
   const profile = SKILLGAP_DEMO.profiles.find((item) => item.id === byId("profile").value);
   const role = SKILLGAP_DEMO.roles.find((item) => item.id === byId("role").value);
   const result = SKILLGAP_DEMO.results[profile.id][role.id];
-  setText("profile-desc", profile.description);
+  setText("profile-desc", translate("description_" + profile.id));
   renderChips("candidate-skills", profile.skills);
   renderChips("role-skills", role.required_skills);
-  setText("result-heading", profile.name + " → " + role.name);
+  setText("result-heading", format("result", {profile: translate("profile_" + profile.id), role: translate("role_" + role.id)}));
   const coverage = result.skill_coverage;
   setText("score", coverage + "%");
   byId("ring").style.background = `conic-gradient(var(--accent) ${coverage}%, #e3eae8 ${coverage}%)`;
   byId("bar-match").style.width = coverage + "%";
-  setText("count", `${result.coverage_details.matched_required} of ${result.coverage_details.total_required} required skills listed`);
+  setText("count", format("count", {matched: result.coverage_details.matched_required, total: result.coverage_details.total_required}));
   setText("matched-num", result.matching_required_skills.length);
   setText("missing-num", result.missing_required_skills.length);
   setText("evidence-num", result.unsupported_required_skills.length);
@@ -55,27 +62,54 @@ function render() {
   list.replaceChildren();
   if (!result.priority_gaps.length) {
     const li = document.createElement("li");
-    li.textContent = "No priority gaps identified in this sample.";
+    li.textContent = translate("no_gaps");
+    li.className = "no-gaps";
     list.append(li);
   }
   for (const gap of result.priority_gaps) {
     const li = document.createElement("li");
     const priority = document.createElement("span");
     priority.className = "priority " + gap.priority.toLowerCase();
-    priority.textContent = gap.priority;
+    priority.textContent = translate(gap.priority);
     const description = document.createElement("div");
     const heading = document.createElement("strong");
+    heading.dir = "ltr";
     heading.textContent = gap.skill;
     const reason = document.createElement("p");
-    reason.textContent = gap.reason;
+    reason.textContent = language === "ar" ? translate("reason_" + gap.priority) : gap.reason;
     description.append(heading, reason);
     li.append(priority, description);
     list.append(li);
   }
 }
 
-addOptions(byId("profile"), SKILLGAP_DEMO.profiles);
-addOptions(byId("role"), SKILLGAP_DEMO.roles);
+function applyLanguage(nextLanguage, remember = true) {
+  language = nextLanguage === "en" ? "en" : "ar";
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+  document.title = translate("title");
+  document.querySelector('meta[name="description"]').content = translate("meta");
+  document.querySelector(".language-switch").setAttribute("aria-label", translate("language_label"));
+  document.querySelectorAll("[data-i18n]").forEach(node => {
+    node.textContent = translate(node.dataset.i18n);
+  });
+  byId("language-ar").setAttribute("aria-pressed", String(language === "ar"));
+  byId("language-en").setAttribute("aria-pressed", String(language === "en"));
+  addOptions(byId("profile"), SKILLGAP_DEMO.profiles, "profile_");
+  addOptions(byId("role"), SKILLGAP_DEMO.roles, "role_");
+  if (remember) {
+    try { localStorage.setItem("skillgap-language", language); } catch (error) { /* Optional preference only. */ }
+  }
+  render();
+}
+
+byId("language-ar").addEventListener("click", () => applyLanguage("ar"));
+byId("language-en").addEventListener("click", () => applyLanguage("en"));
 byId("profile").addEventListener("change", render);
 byId("role").addEventListener("change", render);
-render();
+let initialLanguage = "ar";
+try {
+  const saved = localStorage.getItem("skillgap-language");
+  if (saved === "ar" || saved === "en") initialLanguage = saved;
+} catch (error) { /* If storage is unavailable, Arabic remains the default. */ }
+applyLanguage(initialLanguage, false);
