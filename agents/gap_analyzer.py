@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from typing import Any
 
 
@@ -21,7 +22,6 @@ SKILL_ALIASES = {
     "retrieval augmented generation": "rag",
     "python programming": "python",
     "scikit learn": "sklearn",
-    "github": "git",
 }
 
 
@@ -32,23 +32,34 @@ SKILL_ALIASES = {
 def normalize_skill(skill: Any) -> str:
     """Normalize skill names before deterministic comparison."""
 
-    normalized = str(skill).casefold().strip()
+    if not isinstance(skill, str):
+        return ""
+    normalized = unicodedata.normalize("NFKC", skill).casefold().strip()
     normalized = normalized.replace("_", " ")
     normalized = normalized.replace("-", " ")
     normalized = re.sub(r"[^\w+#.]+", " ", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()
 
+    # Punctuation alone is not a skill. Preserve meaningful symbols in
+    # names such as C++, C#, .NET and Node.js.
+    if not any(character.isalnum() for character in normalized):
+        return ""
     return SKILL_ALIASES.get(normalized, normalized)
 
 
-def unique_skills(skills: list[Any]) -> list[str]:
+def unique_skills(skills: Any) -> list[str]:
     """Remove duplicate and empty skills while preserving display text."""
 
     unique = []
     seen = set()
 
+    if not isinstance(skills, list):
+        return []
+
     for skill in skills:
-        skill_text = str(skill).strip()
+        if not isinstance(skill, str):
+            continue
+        skill_text = skill.strip()
         normalized = normalize_skill(skill_text)
 
         if normalized and normalized not in seen:
@@ -76,15 +87,17 @@ def supported_skill_names(candidate_profile: dict) -> set[str]:
     if isinstance(evidence_map, dict):
         for skill, evidence in evidence_map.items():
 
-            if isinstance(evidence, str) and evidence.strip():
-                supported.add(
-                    normalize_skill(skill)
-                )
-
-            elif isinstance(evidence, list) and evidence:
-                supported.add(
-                    normalize_skill(skill)
-                )
+            key = normalize_skill(skill)
+            if not key:
+                continue
+            has_evidence = (
+                isinstance(evidence, str) and bool(evidence.strip())
+            ) or (
+                isinstance(evidence, list)
+                and any(isinstance(item, str) and item.strip() for item in evidence)
+            )
+            if has_evidence:
+                supported.add(key)
 
     return supported
 
@@ -192,6 +205,14 @@ def gap_analyzer(state: dict) -> dict:
             [],
         )
     )
+
+    # A mandatory skill takes precedence when extraction lists an alias
+    # in both categories, avoiding duplicated priority records.
+    required_keys = {normalize_skill(skill) for skill in required_skills}
+    preferred_skills = [
+        skill for skill in preferred_skills
+        if normalize_skill(skill) not in required_keys
+    ]
 
     # ------------------------------------------
     # Basic quality checks
