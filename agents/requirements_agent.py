@@ -6,6 +6,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, ValidationError
 
+from agents.gap_analyzer import normalize_skill, unique_skills
+
 
 # ==========================================
 # 1. Structured Output Schema
@@ -251,9 +253,9 @@ def _normalize_list_field(
     seen = set()
 
     for item in value:
-        text = str(
-            item
-        ).strip()
+        if not isinstance(item, str):
+            continue
+        text = item.strip()
 
         if not text:
             continue
@@ -307,6 +309,15 @@ def _normalize_requirements_payload(
             )
         )
 
+    # Use exactly the same skill identity rules as the Gap Analyzer.
+    normalized["required_skills"] = unique_skills(normalized["required_skills"])
+    required_keys = {
+        normalize_skill(skill) for skill in normalized["required_skills"]
+    }
+    normalized["preferred_skills"] = [
+        skill for skill in unique_skills(normalized["preferred_skills"])
+        if normalize_skill(skill) not in required_keys
+    ]
     return normalized
 
 
@@ -448,18 +459,16 @@ def requirements_agent(
             "review_stage": "requirements",
         }
 
-    description = str(
-        description
-    ).strip()
-
-    if not description:
+    if not isinstance(description, str) or not description.strip():
         return {
             "job_requirements": {},
             "requirements_error": (
-                "Selected job has no description."
+                "Selected job has no valid text description."
             ),
             "review_stage": "requirements",
         }
+
+    description = description.strip()
 
     # ------------------------------------------
     # Supervisor feedback
@@ -613,66 +622,6 @@ Expected output shape:
         )
 
 
-                # --------------------------------------
-        # Debug structured output
-        # --------------------------------------
-
-        raw_message = response.get("raw")
-
-        raw_content = getattr(
-            raw_message,
-            "content",
-            None,
-        )
-
-        print(
-            "[DEBUG] Requirements parsed:",
-            type(parsed).__name__
-            if parsed is not None
-            else "None",
-        )
-
-        print(
-            "[DEBUG] Requirements raw type:",
-            type(raw_message).__name__
-            if raw_message is not None
-            else "None",
-        )
-
-        print(
-            "[DEBUG] Requirements raw content type:",
-            type(raw_content).__name__
-            if raw_content is not None
-            else "None",
-        )
-
-        print(
-            "[DEBUG] Requirements raw content length:",
-            len(raw_content)
-            if isinstance(raw_content, (str, list))
-            else 0,
-        )
-
-        print(
-            "[DEBUG] Requirements additional kwargs:",
-            list(
-                getattr(
-                    raw_message,
-                    "additional_kwargs",
-                    {},
-                ).keys()
-            )
-            if raw_message is not None
-            else [],
-        )
-
-        print(
-            "[DEBUG] Requirements parsing error:",
-            str(parsing_error)[:500]
-            if parsing_error is not None
-            else "None",
-        )
-
         # --------------------------------------
         # Normal structured output succeeded
         # --------------------------------------
@@ -681,7 +630,9 @@ Expected output shape:
             parsed,
             JobRequirements,
         ):
-            result = parsed
+            result = _validate_requirements_payload(
+                _normalize_requirements_payload(_model_to_dict(parsed))
+            )
 
         # --------------------------------------
         # Fallback: same model response only
@@ -725,11 +676,12 @@ Expected output shape:
                 )
             )
 
+        requirements = _model_to_dict(result)
+        if not any(requirements.values()):
+            raise ValueError("No requirements were extracted from the advertisement.")
+
         return {
-            "job_requirements":
-                _model_to_dict(
-                    result
-                ),
+            "job_requirements": requirements,
 
             "requirements_error":
                 None,

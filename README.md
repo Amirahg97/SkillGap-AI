@@ -1,4 +1,17 @@
-# SkillGap AI
+# SkillGap AI | Multi-Agent Career Analysis
+
+[![SkillGap CI](https://github.com/Amirahg97/SkillGap-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Amirahg97/SkillGap-AI/actions/workflows/ci.yml)
+
+> **Team project · Personal engineering fork.** This repository preserves the original team's work from [mnarzaid247-stack/SkillGap-AI](https://github.com/mnarzaid247-stack/SkillGap-AI).
+
+## Amirah Alharbi — contribution
+
+- Developed the Requirements Agent for structured extraction of mandatory, preferred, and supporting job requirements.
+- Developed the Gap Analyzer for deterministic skill comparison, evidence-gap detection, and required-skill coverage.
+- Original contribution: [Add requirements and gap analyzer agents](https://github.com/Amirahg97/SkillGap-AI/commit/f198165b3b2c27accb9961a522c8a89046f29859).
+- This personal fork includes additional robustness tests, skill-normalization improvements, and an offline example. The original team repository is unchanged.
+
+**بالعربية:** مشروع جماعي لتحليل الفجوة المهارية بين السيرة الذاتية ومتطلبات الوظيفة. مساهمتي الأساسية هي وكيل استخراج المتطلبات ووكيل تحليل الفجوات، مع نسخة شخصية تعرض التطوير والاختبارات.
 
 **SkillGap AI** is a multi-agent career analysis system that compares a candidate's CV with real job opportunities, identifies verified skill gaps, and generates a practical development plan.
 
@@ -175,6 +188,9 @@ SkillGap-AI/
 │   ├── requirements_agent.py
 │   └── supervisor.py
 │
+├── examples/offline_demo.py
+├── tests/
+├── .github/workflows/ci.yml
 ├── frontend/
 │   └── index.html
 │
@@ -221,7 +237,7 @@ Then add your API keys and preferred OpenRouter model.
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/Amirahg97/SkillGap-AI.git
 cd SkillGap-AI
 ```
 
@@ -258,6 +274,37 @@ Create `.env` from `.env.example` and fill in:
 - `OPENROUTER_API_KEY`
 - `OPENROUTER_MODEL`
 - `TAVILY_API_KEY`
+
+---
+
+## Offline Demo and Tests
+
+The following example uses only synthetic data and the deterministic Gap Analyzer. No API key, CV upload, network calls, or paid model access is needed.
+
+```bash
+python -m examples.offline_demo
+```
+
+Expected result:
+
+| Measure | Result |
+|---|---|
+| Required skills | Python, ML, SQL |
+| Matching required skills | Python, ML |
+| Missing required skill | SQL |
+| Required skill coverage | 66.7% (2 of 3) |
+| Matching skill without evidence | ML |
+| Missing preferred skill | Docker |
+
+Coverage measures **skills listed in the candidate profile**, not verified proficiency or hiring probability. Evidence gaps are reported separately. Duplicate aliases count once; mandatory skills take precedence over preferred skills.
+
+Run the regression tests after installing dependencies:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The tests use a fake LLM response and synthetic inputs. They cover malformed payloads, duplicate skills, aliases, evidence gaps, required vs. preferred skills, structured extraction and JSON fallback, controlled error handling, the offline example, and basic API routes with the provider client mocked. GitHub Actions runs the suite automatically when workflows are enabled for this fork.
 
 ---
 
@@ -375,6 +422,9 @@ SkillGap AI includes several safeguards to reduce unsupported outputs:
 - Job quality depends on the search results returned by Tavily.
 - LLM output quality depends on the OpenRouter model configured in `.env`.
 - The current checkpoint store uses LangGraph's in-memory saver, so workflow state is not intended as persistent production storage.
+- The demo has no authentication. For a public deployment, add access controls, request limits, retention/deletion controls, and appropriate privacy disclosures before accepting real CVs.
+- Live job discovery and LLM extraction require valid provider credentials; the offline tests do not establish live provider accuracy.
+- Skill coverage is not a hiring decision, and lexical skill aliases are not a substitute for assessing experience or proficiency.
 
 ---
 
@@ -408,11 +458,11 @@ Possible next steps include:
 - support for DOCX CVs
 - OCR support for scanned CVs
 - improved job-source filtering
-- automated tests for graph routes and agent validation
+- expanded integration tests for graph routing, retries, and live providers
 - deployment configuration for production environments
 
 ---
 
 ## License
 
-Add the appropriate project license here if the repository will be distributed publicly.
+No explicit license is included in the upstream repository. Confirm licensing with the original team before redistributing or licensing the project independently.

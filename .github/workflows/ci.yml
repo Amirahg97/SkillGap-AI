@@ -1,0 +1,28 @@
+name: SkillGap CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile source
+        run: python -m compileall -q agents api.py skillgap_ai.py examples tests
+      - name: Run offline agent tests
+        run: python -m unittest discover -s tests -v
+      - name: Run synthetic demo
+        run: python -m examples.offline_demo
