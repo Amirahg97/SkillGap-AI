@@ -28,5 +28,9 @@ jobs:
         run: python -m examples.build_portfolio_demo --check
       - name: Evaluate source grounding
         run: python -m examples.evaluate_grounding
+      - name: Evaluate related-skill retrieval
+        run: python -m examples.evaluate_retrieval
+      - name: Check JavaScript syntax
+        run: node --check portfolio_demo/app.js && node --check portfolio_demo/locales.js && node --check portfolio_demo/results.js
       - name: Run synthetic demo
         run: python -m examples.offline_demo

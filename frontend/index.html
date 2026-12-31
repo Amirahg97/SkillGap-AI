@@ -271,6 +271,10 @@
           <label>الموقع</label>
           <input type="text" id="location" placeholder="الرياض" value="الرياض، السعودية">
         </div>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin:12px 0;font-size:12px">
+          <input type="checkbox" id="providerConsent" style="width:auto">
+          <span>أوافق على إرسال نص السيرة إلى مزود النموذج عبر OpenRouter وإرسال المسمى والموقع لخدمة البحث Tavily. استخدمي بيانات تجريبية أو منزوعة الهوية.</span>
+        </label>
         <button class="btn btn-primary" id="startBtn" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg>
           ابدأ التحليل
@@ -317,7 +321,7 @@
       </div>
       <div class="coverage-text">
         <h3>نسبة التوافق الإجمالية</h3>
-        <p id="coverageNote">مقارنة مهاراتك الحالية بمتطلبات الوظيفة المختارة، مع نسبة توافق لكل مهارة على حدة.</p>
+        <p id="coverageNote">مطابقة أسماء المهارات مع المتطلبات، وليست قياسًا لمستوى الإتقان.</p>
       </div>
     </div>
     <div class="gap-list" id="gapList"></div>
@@ -452,6 +456,9 @@
     startBtn.disabled = false;
   }
 
+  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+
   /* ---------- Jobs ---------- */
   function renderJobs(jobs){
     currentJobs = jobs || [];
@@ -469,8 +476,8 @@
 
       card.innerHTML = `
         <div class="job-main">
-          <div class="title">${job.title || 'وظيفة بدون عنوان'}</div>
-          <div class="meta">${company} <span>·</span> ${location}</div>
+          <div class="title">${escapeText(job.title || 'وظيفة بدون عنوان')}</div>
+          <div class="meta">${escapeText(company)} <span>·</span> ${escapeText(location)}</div>
         </div>
         <div style="display:flex; align-items:center; gap:12px;">
           <span class="pick">اختر للتحليل</span>
@@ -535,14 +542,14 @@
     const coverage = Number(gap?.skill_coverage || 0);
     const matching = gap?.matching_required_skills || [];
     const missing = gap?.missing_required_skills || [];
-    const evidence = gap?.evidence_gaps || [];
+    const evidence = gap?.unsupported_required_skills || [];
 
     const rows = [
-      ...matching.map(skill=>({skill, pct:100, label:'متطابقة'})),
+      ...matching.filter(skill=>!evidence.includes(skill)).map(skill=>({skill, pct:100, label:'متطابقة'})),
       ...missing.map(skill=>({skill, pct:0, label:'مفقودة'})),
       ...evidence.map(item=>({
-        skill:item.skill || 'مهارة',
-        pct:50,
+        skill:item,
+        pct:0,
         label:'تحتاج دليل'
       })),
     ];
@@ -561,9 +568,9 @@
       const cls = g.pct >= 75 ? 'hi' : g.pct >= 50 ? 'mid' : 'low';
 
       row.innerHTML = `
-        <div class="skill">${g.skill}<div style="font-size:11px;color:var(--text-faint);font-weight:400;">${g.label}</div></div>
+        <div class="skill">${escapeText(g.skill)}<div style="font-size:11px;color:var(--text-faint);font-weight:400;">${g.label}</div></div>
         <div class="bar-track"><div class="bar-fill ${cls}" data-pct="${g.pct}"></div></div>
-        <div class="pct">${g.pct}%</div>
+        <div class="pct">${g.label === "تحتاج دليل" ? "—" : g.pct + "%"}</div>
       `;
 
       wrap.appendChild(row);
@@ -588,14 +595,24 @@
 
     const details = gap?.coverage_details || {};
     $('#coverageNote').textContent =
-      `Skill Coverage: ${coverage}% — ${details.matched_required || 0} من ${details.total_required || 0} من المهارات المطلوبة متطابقة.`;
+      `Skill Coverage: ${coverage}% — ${details.matched_required || 0} من ${details.total_required || 0} من المهارات المطلوبة متطابقة. تغطية الأدلة: ${Number(gap?.evidence_coverage || 0)}%. لا تمثل نسبة إتقان.`;
   }
 
   /* ---------- Career plan ---------- */
-  function renderPlan(recommendations){
+  function renderPlan(recommendations, report = {}){
     const wrap = $('#planList');
     wrap.innerHTML = '';
 
+    for (const step of report.learning_roadmap || []) {
+      const item = document.createElement('div');
+      item.className = 'plan-item';
+      const heading = document.createElement('h4');
+      heading.textContent = step.skill;
+      const task = document.createElement('p');
+      task.textContent = step.task_ar + ' — ' + step.deliverable_ar;
+      item.append(heading, task);
+      wrap.appendChild(item);
+    }
     const gaps = recommendations?.priority_gaps || [];
     const learningOrder = recommendations?.learning_order || [];
     const project = recommendations?.portfolio_project || {};
@@ -605,10 +622,10 @@
       item.className = 'plan-item';
       item.innerHTML = `
         <div class="top">
-          <h4>${gap.skill || 'مهارة'}</h4>
-          <span class="dur">${gap.priority || ''}</span>
+          <h4>${escapeText(gap.skill || 'مهارة')}</h4>
+          <span class="dur">${escapeText(gap.priority || '')}</span>
         </div>
-        <p>${gap.reason || ''}</p>
+        <p>${escapeText(gap.reason || '')}</p>
       `;
       wrap.appendChild(item);
     });
@@ -618,7 +635,7 @@
       item.className = 'plan-item';
       item.innerHTML = `
         <div class="top"><h4>ترتيب التعلم المقترح</h4></div>
-        <p>${learningOrder.join(' ← ')}</p>
+        <p>${escapeText(learningOrder.join(' ← '))}</p>
       `;
       wrap.appendChild(item);
     }
@@ -628,8 +645,8 @@
       const item = document.createElement('div');
       item.className = 'plan-item';
       item.innerHTML = `
-        <div class="top"><h4>${project.title}</h4><span class="dur">مشروع Portfolio</span></div>
-        <p>${project.description || ''}${techs ? `<br><strong>التقنيات:</strong> ${techs}` : ''}</p>
+        <div class="top"><h4>${escapeText(project.title)}</h4><span class="dur">مشروع Portfolio</span></div>
+        <p>${escapeText(project.description || '')}${techs ? `<br><strong>التقنيات:</strong> ${escapeText(techs)}` : ''}</p>
       `;
       wrap.appendChild(item);
     }
@@ -665,7 +682,7 @@
     lines.forEach(line=>{
       const row = document.createElement('div');
       row.className = 'sum-row';
-      row.innerHTML = `${ok()}<span>${line}</span>`;
+      row.innerHTML = `${ok()}<span>${escapeText(line)}</span>`;
       wrap.appendChild(row);
     });
   }
@@ -677,6 +694,7 @@
       return;
     }
 
+    if (!$('#providerConsent').checked) { setError('الموافقة على معالجة البيانات مطلوبة.'); return; }
     const targetRole = $('#jobTitle').value.trim();
     const location = $('#location').value.trim();
 
@@ -705,6 +723,7 @@
     form.append('cv', selectedFile);
     form.append('target_role', targetRole);
     form.append('location', location);
+    form.append('provider_consent', 'true');
 
     try{
       const response = await fetch('/api/start', {
@@ -793,7 +812,7 @@
       progressFill.style.width = '85%';
       statusLine.textContent = 'جاري عرض توصيات Career Coach…';
 
-      renderPlan(data.recommendations || {});
+      renderPlan(data.recommendations || {}, data.gap_analysis || {});
       renderSummary(data);
 
       setPhase(4,'done');

@@ -1,5 +1,4 @@
 import io
-import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -9,12 +8,16 @@ from pydantic import BaseModel
 from pypdf import PdfReader
 from langgraph.types import Command
 
-from skillgap_ai import graph
+from skillgap_ai import graph, MAX_CV_LENGTH
+from agents.session_registry import SessionRegistry, SessionUnavailable
+from starlette.concurrency import run_in_threadpool
+
+sessions = SessionRegistry(delete=lambda token: graph.checkpointer.delete_thread(token))
 
 
 app = FastAPI(
     title="SkillGap AI API",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 
@@ -23,6 +26,14 @@ app = FastAPI(
 # ==========================================
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
+
+@app.middleware("http")
+async def private_api_responses(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 app.mount(
     "/frontend",
@@ -47,6 +58,7 @@ class JobSelectionRequest(BaseModel):
     selected_job_index: int
 
 
+
 # ==========================================
 # Helpers
 # ==========================================
@@ -61,16 +73,24 @@ def extract_pdf_text(file_bytes: bytes) -> str:
             io.BytesIO(file_bytes)
         )
 
+        if len(reader.pages) > 20:
+            raise HTTPException(status_code=400, detail="CV must contain at most 20 pages.")
         pages = []
+        total_length = 0
 
         for page in reader.pages:
             text = page.extract_text()
 
             if text:
+                total_length += len(text)
+                if total_length > MAX_CV_LENGTH:
+                    raise HTTPException(status_code=400, detail="CV text exceeds allowed length.")
                 pages.append(text)
 
         return "\n".join(pages).strip()
 
+    except HTTPException:
+        raise
     except Exception as error:
         raise HTTPException(
             status_code=400,
@@ -125,6 +145,7 @@ async def start_analysis(
     cv: UploadFile = File(...),
     target_role: str = Form(...),
     location: str = Form(...),
+    provider_consent: bool = Form(False),
 ):
     """
     Start SkillGap AI.
@@ -156,7 +177,15 @@ async def start_analysis(
             ),
         )
 
-    file_bytes = await cv.read()
+    if not provider_consent:
+        raise HTTPException(status_code=400, detail="Consent to external AI processing is required.")
+    if not 1 <= len(target_role.strip()) <= 160 or not 1 <= len(location.strip()) <= 160:
+        raise HTTPException(status_code=400, detail="Invalid role or location.")
+
+    try:
+        file_bytes = await cv.read(10 * 1024 * 1024 + 1)
+    finally:
+        await cv.close()
 
     if not file_bytes:
         raise HTTPException(
@@ -175,9 +204,7 @@ async def start_analysis(
     # PDF → text
     # --------------------------------------
 
-    cv_text = extract_pdf_text(
-        file_bytes
-    )
+    cv_text = await run_in_threadpool(extract_pdf_text, file_bytes)
 
     if not cv_text:
         raise HTTPException(
@@ -192,9 +219,10 @@ async def start_analysis(
     # Create LangGraph thread
     # --------------------------------------
 
-    thread_id = str(
-        uuid.uuid4()
-    )
+    try:
+        thread_id = sessions.create()
+    except SessionUnavailable:
+        raise HTTPException(status_code=503, detail="Analysis capacity reached. Try again later.")
 
     config = {
         "configurable": {
@@ -214,12 +242,10 @@ async def start_analysis(
     # --------------------------------------
 
     try:
-        result = graph.invoke(
-            initial_state,
-            config=config,
-        )
+        result = await run_in_threadpool(graph.invoke, initial_state, config=config)
 
     except Exception as error:
+        sessions.release(thread_id)
         raise HTTPException(
             status_code=500,
             detail=(
@@ -233,10 +259,8 @@ async def start_analysis(
     # --------------------------------------
 
     if result.get("error_message"):
-        raise HTTPException(
-            status_code=400,
-            detail=result["error_message"],
-        )
+        sessions.release(thread_id)
+        raise HTTPException(status_code=400, detail="Analysis could not be validated.")
 
     # --------------------------------------
     # Human-in-the-Loop
@@ -247,6 +271,7 @@ async def start_analysis(
     )
 
     if interrupt_payload:
+        sessions.release(thread_id, keep=True)
         return {
             "status":
                 "waiting_for_job_selection",
@@ -273,13 +298,8 @@ async def start_analysis(
                 ),
         }
 
-    # Unexpected: workflow ended immediately
-    if result.get("final_report"):
-        return {
-            "status": "completed",
-            "thread_id": thread_id,
-            "result": result,
-        }
+    # Never return the full graph state (which contains raw CV text).
+    sessions.release(thread_id)
 
     raise HTTPException(
         status_code=500,
@@ -307,6 +327,10 @@ def select_job(
     Career Coach → Supervisor → Final Report
     """
 
+    try:
+        sessions.claim(request.thread_id)
+    except SessionUnavailable:
+        raise HTTPException(status_code=404, detail="Analysis session unavailable.")
     config = {
         "configurable": {
             "thread_id":
@@ -323,6 +347,7 @@ def select_job(
         )
 
     except Exception as error:
+        sessions.release(request.thread_id)
         raise HTTPException(
             status_code=500,
             detail=(
@@ -340,6 +365,7 @@ def select_job(
     )
 
     if interrupt_payload:
+        sessions.release(request.thread_id, keep=True)
         return {
             "status":
                 "waiting_for_job_selection",
@@ -373,11 +399,9 @@ def select_job(
     # Controlled failure
     # --------------------------------------
 
+    sessions.release(request.thread_id)
     if result.get("error_message"):
-        raise HTTPException(
-            status_code=400,
-            detail=result["error_message"],
-        )
+        raise HTTPException(status_code=400, detail="Analysis could not be validated.")
 
     # --------------------------------------
     # Final response for frontend

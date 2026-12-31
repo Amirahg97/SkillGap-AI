@@ -16,6 +16,7 @@ from agents.profile_analyzer import profile_analyzer_agent
 from agents.job_scout import job_scout_agent
 from agents.requirements_agent import requirements_agent
 from agents.gap_analyzer import gap_analyzer
+from agents.report_validation import validate_report
 from agents.career_coach import CareerCoachAgent
 from agents.supervisor import SupervisorAgent
 
@@ -1212,6 +1213,12 @@ def supervisor_node(
 
     _live_log(f"[START] Supervisor [{stage}]")
 
+    if stage == "career_coach" and not validate_report(state)["valid"]:
+        return {
+            "supervisor_decision": "controlled_failure",
+            "supervisor_error": "Deterministic report integrity check failed.",
+            "execution_logs": ["[Supervisor] Report integrity check failed"],
+        }
     result = (
         supervisor_agent.review(
             state
@@ -1676,6 +1683,18 @@ Matched Required Skills:
 
 Total Required Skills:
 {gap.get("coverage_details", {}).get("total_required", 0)}
+
+==================================================
+
+EVIDENCE-PRESENT COVERAGE (not proficiency)
+
+{gap.get("evidence_coverage", 0)}%
+
+==================================================
+
+RULE-BASED LEARNING ROADMAP
+
+{_format_list([step["skill"] + ": " + step["task_en"] + " Deliverable: " + step["deliverable_en"] for step in gap.get("learning_roadmap", [])])}
 
 ==================================================
 

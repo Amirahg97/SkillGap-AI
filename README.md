@@ -9,11 +9,11 @@
 - Developed the Requirements Agent for structured extraction of mandatory, preferred, and supporting job requirements.
 - Developed the Gap Analyzer for deterministic skill comparison, evidence-gap detection, and required-skill coverage.
 - Original contribution: [Add requirements and gap analyzer agents](https://github.com/Amirahg97/SkillGap-AI/commit/f198165b3b2c27accb9961a522c8a89046f29859).
-- This personal fork includes additional robustness tests, bilingual terminology matching, evidence-aware coverage, and a reproducible synthetic benchmark. The original team repository is unchanged.
+- This personal fork includes additional robustness tests, bilingual terminology matching, evidence-aware coverage, source-grounded proposals, concept-vector retrieval, a deterministic learning roadmap, session safeguards, and reproducible synthetic benchmarks. The original team repository is unchanged.
 
 **بالعربية:** مشروع جماعي لتحليل الفجوة المهارية بين السيرة الذاتية ومتطلبات الوظيفة. مساهمتي الأساسية هي وكيل استخراج المتطلبات ووكيل تحليل الفجوات، مع نسخة شخصية تعرض التطوير والاختبارات.
 
-**SkillGap AI** is a multi-agent career analysis system that compares a candidate's CV with real job opportunities, identifies verified skill gaps, and generates a practical development plan.
+**SkillGap AI** is a multi-agent career analysis system that compares a candidate's CV with real job opportunities, identifies source-supported skill gaps, and generates a practical development plan.
 
 The system uses **LangGraph** to orchestrate multiple specialized agents, **OpenRouter** for LLM access, **Tavily** for live job discovery, and **FastAPI** to expose the workflow through a simple web interface.
 
@@ -30,6 +30,15 @@ SkillGap AI helps a user answer three practical questions:
 The user uploads a PDF CV, enters a target role and location, reviews real job opportunities found by the system, selects one job, and receives a grounded skill-gap analysis and career development plan.
 
 ---
+
+## What's new in 2.0
+
+- **Bilingual concept embeddings:** curated topics for 35 canonical technologies, IDF weighting and cosine similarity. Arabic and English aliases share the same vector. Unknown topics abstain; related terms are never treated as equivalent. This is a small, transparent concept-vector prototype, **not** a pretrained neural embedding model or a vector database.
+- **Practical roadmap:** missing mandatory skills, unsupported listed skills and preferred gaps become ordered bilingual exercises with concrete deliverables. No invented deadlines or proficiency scores.
+- **Supervisor integrity gate:** recompute the structured report independently of the LLM before allowing the final report. The gate checks the deterministic content, not every free-text model claim.
+- **Local API privacy:** explicit external-processing consent, bounded PDF reads (10 MiB, 20 pages, 20,000 extracted characters), no-store response headers, single-process opaque bearer session IDs, 32 concurrent/resumable sessions, and 15-minute idle expiry. Checkpoints are removed on completion/failure or during subsequent session operations after expiry. IDs are not authentication; do not expose this local API publicly without authentication, request limits, isolation, TLS and an operational retention policy. PDF parsing is not sandboxed. Provider retention is outside this application's control.
+- **Public demo:** [SkillGap AI interactive demo](https://skillgap-ai-demo.onrender.com/) uses only synthetic profiles; the static assets are generated from the Python analyzer. No uploading real CVs or external calls in this deployment. Public demo changes require deployment of this branch after review.
+- **Evaluation:** `python -m examples.evaluate_matching`, `python -m examples.evaluate_grounding`, and `python -m examples.evaluate_retrieval`. All benchmarks are small and authored for regression, not independent real-world metrics or hiring assessments. Live provider quality, production security, and actual job-market accuracy are not established by these tests.
 
 ## Key Features
 
@@ -95,9 +104,10 @@ flowchart TD
     M -->|Approved| N[Gap Analyzer]
     M -->|Retry| L
 
-    N --> O[Career Coach]
+    N --> R[Concept retrieval and learning roadmap]
+    R --> O[Career Coach]
     O --> P[Supervisor Review]
-    P -->|Approved| Q[Final Report]
+    P -->|Approved after deterministic report check| Q[Final Report]
     P -->|Retry| O
 
     B -->|Invalid Input| X[Controlled Failure]

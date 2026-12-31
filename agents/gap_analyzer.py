@@ -1,5 +1,8 @@
 from typing import Any
 
+from agents.skill_retrieval import MODEL_VERSION, related_skills
+from agents.learning_roadmap import build_roadmap
+
 from agents.skill_taxonomy import (
     MATCHING_POLICY,
     SKILL_ALIASES,
@@ -409,6 +412,13 @@ def gap_analyzer(state: dict) -> dict:
                 coverage_denominator,
         },
     }
+
+    gap_analysis["semantic_model"] = MODEL_VERSION
+    gap_analysis["semantic_suggestions"] = [
+        {"requirement": requirement, "suggestions": related_skills(requirement, candidate_skills, supported_keys)}
+        for requirement in missing_required
+    ]
+    gap_analysis["learning_roadmap"] = build_roadmap(priority_gaps)
 
     source_grounding = {}
     for name, item in (("cv", candidate_profile), ("job", job_requirements)):

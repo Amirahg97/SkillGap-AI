@@ -1,4 +1,4 @@
-// Interface translations; candidate skill labels preserve their source language.
+// Bilingual interface strings.
 const LOCALES = {
   "en": {
     "brand_sub": "Career intelligence",
@@ -103,7 +103,15 @@ const LOCALES = {
     "grounding_required": "Required",
     "grounding_preferred": "Preferred",
     "grounding_excluded": "{excluded} of {total} proposed skills excluded after source validation.",
-    "grounding_excluded_status": "Excluded"
+    "grounding_excluded_status": "Excluded",
+    "related_title": "Related skills for review",
+    "related_note": "Curated topic-vector cosine similarity suggests learning bridges, never equivalent skills. Scores do not affect coverage or hiring decisions.",
+    "related_none": "No related listed skill found.",
+    "no_required_gaps": "No missing required skills in this scenario.",
+    "retrieval_evaluation": "Authored retrieval benchmark: {count} queries · Recall@3 {recall}% · MRR {mrr}. Not an independent evaluation.",
+    "roadmap_title": "Your learning roadmap",
+    "roadmap_note": "Required gaps first, then practical evidence and preferred skills. Complete each deliverable before claiming the skill.",
+    "deliverable": "Deliverable"
   },
   "ar": {
     "brand_sub": "ذكاء المسار المهني",
@@ -208,6 +216,14 @@ const LOCALES = {
     "grounding_required": "مطلوبة",
     "grounding_preferred": "مفضلة",
     "grounding_excluded": "استُبعدت {excluded} من أصل {total} مهارة مقترحة بعد التحقق.",
-    "grounding_excluded_status": "مستبعدة"
+    "grounding_excluded_status": "مستبعدة",
+    "related_title": "مهارات قريبة للمراجعة",
+    "related_note": "تشابه جيب التمام بين متجهات موضوعية يساعد على تحديد نقاط انطلاق للتعلم؛ لا يعني تكافؤ المهارات ولا يغيّر نسبة المطابقة أو قرارات التوظيف.",
+    "related_none": "لا توجد مهارة مدرجة ذات صلة.",
+    "no_required_gaps": "لا توجد مهارات إلزامية ناقصة في هذا السيناريو.",
+    "retrieval_evaluation": "اختبار استرجاع اصطناعي: {count} استعلامات · الاسترجاع ضمن أول 3: {recall}% · MRR {mrr}. ليس تقييمًا مستقلًا.",
+    "roadmap_title": "خارطة تعلم مخصصة",
+    "roadmap_note": "ابدئي بالفجوات الإلزامية، ثم توثيق الأدلة والمهارات المفضلة. أكملي المخرج العملي قبل ادعاء اكتساب المهارة.",
+    "deliverable": "المخرج"
   }
 };

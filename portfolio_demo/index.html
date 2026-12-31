@@ -68,6 +68,15 @@
       <article class="surface"><h3 data-i18n="priorities">Prioritized gaps</h3><p class="subtext" data-i18n="priorities_note">Mandatory gaps come first, followed by evidence and preferred skills.</p><ul id="priority-list" class="priority-list"></ul></article>
       <article class="surface"><h3 data-i18n="preferred">Preferred skills</h3><div class="breakdown-row"><span data-i18n="matched">Matched</span><strong id="preferred-matched-num">—</strong></div><div id="preferred-matched" class="chips"></div><div class="breakdown-row"><span data-i18n="missing">Missing</span><strong id="preferred-missing-num">—</strong></div><div id="preferred-missing" class="chips"></div></article>
     </div>
+    <div class="detail-grid">
+      <article class="surface"><h3 data-i18n="related_title">Related skills for review</h3>
+      <p class="subtext" data-i18n="related_note">Topic-vector cosine similarity suggests learning bridges, never equivalent skills. Scores do not affect coverage.</p>
+      <ul id="related-list" class="grounding-list"></ul>
+      <p class="subtext" id="retrieval-evaluation"></p></article>
+      <article class="surface"><h3 data-i18n="roadmap_title">Your learning roadmap</h3>
+      <p class="subtext" data-i18n="roadmap_note">Required gaps first, then practical evidence and preferred skills. Complete each deliverable before claiming the skill.</p>
+      <ol id="roadmap-list" class="roadmap-list"></ol></article>
+    </div>
   </section>
   <section class="surface evaluation" aria-labelledby="benchmark-title">
     <h2 id="benchmark-title" data-i18n="benchmark_title">Matching evaluation</h2>

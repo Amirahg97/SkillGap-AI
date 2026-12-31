@@ -144,6 +144,72 @@ function renderGrounding() {
   }
 }
 
+function renderDevelopment(result) {
+  const related = byId("related-list");
+  related.replaceChildren();
+  for (const entry of result.semantic_suggestions) {
+    const li = document.createElement("li");
+    const title = document.createElement("strong");
+    title.dir = "auto";
+    title.textContent = entry.requirement;
+    li.append(title);
+    if (!entry.suggestions.length) {
+      const p = document.createElement("p");
+      p.className = "subtext";
+      p.textContent = translate("related_none");
+      li.append(p);
+    }
+    for (const suggestion of entry.suggestions) {
+      const row = document.createElement("p");
+      row.className = "related-row";
+      const skill = document.createElement("bdi");
+      skill.textContent = suggestion.candidate_skill;
+      const score = document.createElement("span");
+      score.dir = "ltr";
+      score.textContent = suggestion.similarity.toFixed(3);
+      const evidence = document.createElement("small");
+      evidence.textContent = translate(suggestion.evidence_present ? "status_evidence_present" : "status_listed_only");
+      row.append(skill, score, evidence);
+      li.append(row);
+    }
+    related.append(li);
+  }
+  if (!result.semantic_suggestions.length) {
+    const li = document.createElement("li");
+    li.textContent = translate("no_required_gaps");
+    related.append(li);
+  }
+  const evaluation = SKILLGAP_DEMO.retrieval_evaluation;
+  setText("retrieval-evaluation", format("retrieval_evaluation", {
+    count: evaluation.query_count, recall: Math.round(evaluation.recall_at_3 * 100), mrr: evaluation.mrr
+  }));
+  const roadmap = byId("roadmap-list");
+  roadmap.replaceChildren();
+  for (const step of result.learning_roadmap) {
+    const li = document.createElement("li");
+    const heading = document.createElement("div");
+    heading.className = "grounding-item-heading";
+    const title = document.createElement("strong");
+    title.dir = "auto";
+    title.textContent = step.skill;
+    const badge = document.createElement("span");
+    badge.className = "priority " + step.priority.toLowerCase();
+    badge.textContent = translate(step.priority);
+    heading.append(title, badge);
+    const task = document.createElement("p");
+    task.textContent = step["task_" + language];
+    const deliverable = document.createElement("small");
+    deliverable.textContent = translate("deliverable") + ": " + step["deliverable_" + language];
+    li.append(heading, task, deliverable);
+    roadmap.append(li);
+  }
+  if (!result.learning_roadmap.length) {
+    const li = document.createElement("li");
+    li.textContent = translate("no_gaps");
+    roadmap.append(li);
+  }
+}
+
 function render() {
   const profile = SKILLGAP_DEMO.profiles.find((item) => item.id === byId("profile").value);
   const role = SKILLGAP_DEMO.roles.find((item) => item.id === byId("role").value);
@@ -159,6 +225,7 @@ function render() {
     total: result.evidence_coverage_details.total_required
   }));
   renderTrace(result);
+  renderDevelopment(result);
   renderEvaluation();
   renderGrounding();
   const coverage = result.skill_coverage;
