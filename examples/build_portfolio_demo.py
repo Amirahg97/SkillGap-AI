@@ -9,6 +9,9 @@ import json
 from pathlib import Path
 
 from agents.gap_analyzer import gap_analyzer
+from examples.evaluate_matching import evaluate_pairs
+from examples.evaluate_grounding import build_source_demo
+from agents.skill_retrieval import evaluate_retrieval
 
 OUTPUT = Path(__file__).resolve().parents[1] / "portfolio_demo" / "results.js"
 
@@ -49,6 +52,17 @@ PROFILES = [
             "Git": "Reviewed collaborative code changes.",
         },
     },
+    {
+        "id": "bilingual",
+        "name": "Bilingual AI learner",
+        "description": "Fictional candidate who lists skills using Arabic terminology.",
+        "skills": ["بايثون", "التعلم الآلي", "لغة الاستعلامات الهيكلية", "جيت"],
+        "skill_evidence": {
+            "بايثون": "Created a fictional data-preparation script.",
+            "SQL": "Completed a sample relational database project.",
+            "جيت": "Managed a sample team's changes.",
+        },
+    },
 ]
 
 ROLES = [
@@ -85,7 +99,7 @@ def build_data():
             if result["gap_error"]:
                 raise RuntimeError(result["gap_error"])
             results[profile["id"]][role["id"]] = result["gap_analysis"]
-    return {"profiles": PROFILES, "roles": ROLES, "results": results}
+    return {"profiles": PROFILES, "roles": ROLES, "results": results, "evaluation": evaluate_pairs(), "source_demo": build_source_demo(), "retrieval_evaluation": evaluate_retrieval()}
 
 
 def render_data():
@@ -105,7 +119,7 @@ def main():
     if args.check:
         if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != content:
             raise SystemExit("Portfolio demo data is outdated; regenerate it.")
-        print("Portfolio demo: all nine scenarios match the analyzer.")
+        print(f"Portfolio demo: all {len(PROFILES) * len(ROLES)} scenarios, matching benchmark and source-grounding lab match the analyzers.")
     else:
         OUTPUT.write_text(content, encoding="utf-8")
         print(f"Generated {len(PROFILES) * len(ROLES)} synthetic scenarios.")

@@ -8,6 +8,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field, ValidationError
 
+from agents.source_grounding import ground_profile_skills
+
 
 load_dotenv()
 
@@ -616,7 +618,7 @@ Example shape:
   }}
 ]
 
-7. Keep evidence descriptions concise.
+7. Quote the original source clause verbatim for evidence; the local validator will independently locate affirmative skill mentions and replace unsupported descriptions.
 
 8. Remove duplicate skills.
 
@@ -700,18 +702,16 @@ Example shape:
             result
         )
 
-        skill_evidence = (
-            _build_skill_evidence_map(
-                result.skill_evidence
-            )
-        )
+        grounded = ground_profile_skills(cv_text, result_dict.get("skills", []))
+        if not grounded["skills"]:
+            return {
+                "candidate_profile": {},
+                "profile_error": "No proposed skills could be grounded in the CV text.",
+                "review_stage": "profile",
+            }
 
         candidate_profile = {
-            "skills":
-                result_dict.get(
-                    "skills",
-                    [],
-                ),
+            **grounded,
 
             "projects":
                 result_dict.get(
@@ -736,9 +736,6 @@ Example shape:
                     "experience_level",
                     "Unknown",
                 ),
-
-            "skill_evidence":
-                skill_evidence,
 
             "summary":
                 result_dict.get(

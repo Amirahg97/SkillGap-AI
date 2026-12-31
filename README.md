@@ -1,4 +1,4 @@
-# SkillGap AI | Multi-Agent Career Analysis
+# SkillGap AI 2.0 | Multi-Agent Career Analysis
 
 [![SkillGap CI](https://github.com/Amirahg97/SkillGap-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Amirahg97/SkillGap-AI/actions/workflows/ci.yml)
 
@@ -9,11 +9,11 @@
 - Developed the Requirements Agent for structured extraction of mandatory, preferred, and supporting job requirements.
 - Developed the Gap Analyzer for deterministic skill comparison, evidence-gap detection, and required-skill coverage.
 - Original contribution: [Add requirements and gap analyzer agents](https://github.com/Amirahg97/SkillGap-AI/commit/f198165b3b2c27accb9961a522c8a89046f29859).
-- This personal fork includes additional robustness tests, skill-normalization improvements, and an offline example. The original team repository is unchanged.
+- This personal fork includes additional robustness tests, bilingual terminology matching, evidence-aware coverage, source-grounded proposals, concept-vector retrieval, a deterministic learning roadmap, session safeguards, and reproducible synthetic benchmarks. The original team repository is unchanged.
 
 **بالعربية:** مشروع جماعي لتحليل الفجوة المهارية بين السيرة الذاتية ومتطلبات الوظيفة. مساهمتي الأساسية هي وكيل استخراج المتطلبات ووكيل تحليل الفجوات، مع نسخة شخصية تعرض التطوير والاختبارات.
 
-**SkillGap AI** is a multi-agent career analysis system that compares a candidate's CV with real job opportunities, identifies verified skill gaps, and generates a practical development plan.
+**SkillGap AI** is a multi-agent career analysis system that compares a candidate's CV with real job opportunities, identifies source-supported skill gaps, and generates a practical development plan.
 
 The system uses **LangGraph** to orchestrate multiple specialized agents, **OpenRouter** for LLM access, **Tavily** for live job discovery, and **FastAPI** to expose the workflow through a simple web interface.
 
@@ -30,6 +30,15 @@ SkillGap AI helps a user answer three practical questions:
 The user uploads a PDF CV, enters a target role and location, reviews real job opportunities found by the system, selects one job, and receives a grounded skill-gap analysis and career development plan.
 
 ---
+
+## What's new in 2.0
+
+- **Bilingual concept embeddings:** curated topics for 35 canonical technologies, IDF weighting and cosine similarity. Arabic and English aliases share the same vector. Unknown topics abstain; related terms are never treated as equivalent. This is a small, transparent concept-vector prototype, **not** a pretrained neural embedding model or a vector database.
+- **Practical roadmap:** missing mandatory skills, unsupported listed skills and preferred gaps become ordered bilingual exercises with concrete deliverables. No invented deadlines or proficiency scores.
+- **Supervisor integrity gate:** recompute the structured report independently of the LLM before allowing the final report. The gate checks the deterministic content, not every free-text model claim.
+- **Local API privacy:** explicit external-processing consent, bounded PDF reads (10 MiB, 20 pages, 20,000 extracted characters), no-store response headers, single-process opaque bearer session IDs, 32 concurrent/resumable sessions, and 15-minute idle expiry. Checkpoints are removed on completion/failure or during subsequent session operations after expiry. IDs are not authentication; do not expose this local API publicly without authentication, request limits, isolation, TLS and an operational retention policy. PDF parsing is not sandboxed. Provider retention is outside this application's control.
+- **Public demo:** [SkillGap AI interactive demo](https://skillgap-ai-demo.onrender.com/) uses only synthetic profiles; the static assets are generated from the Python analyzer. No uploading real CVs or external calls in this deployment. Public demo changes require deployment of this branch after review.
+- **Evaluation:** `python -m examples.evaluate_matching`, `python -m examples.evaluate_grounding`, and `python -m examples.evaluate_retrieval`. All benchmarks are small and authored for regression, not independent real-world metrics or hiring assessments. Live provider quality, production security, and actual job-market accuracy are not established by these tests.
 
 ## Key Features
 
@@ -95,9 +104,10 @@ flowchart TD
     M -->|Approved| N[Gap Analyzer]
     M -->|Retry| L
 
-    N --> O[Career Coach]
+    N --> R[Concept retrieval and learning roadmap]
+    R --> O[Career Coach]
     O --> P[Supervisor Review]
-    P -->|Approved| Q[Final Report]
+    P -->|Approved after deterministic report check| Q[Final Report]
     P -->|Retry| O
 
     B -->|Invalid Input| X[Controlled Failure]
@@ -279,7 +289,7 @@ Create `.env` from `.env.example` and fill in:
 
 ## Interactive Portfolio Demo
 
-A dependency-free, bilingual Arabic/English browser dashboard supports right-to-left and left-to-right layouts and shows nine fictional candidate/role combinations. Arabic is the default; use the language controls to switch without resetting the selected profile or role. The data is generated by the original Python Gap Analyzer, not fabricated in the browser. Select a candidate and role to explore required-skill coverage, matched and missing skills, evidence gaps, preferred skills, and priorities. No real CVs, live AI services, API credentials, or accounts are used.
+A dependency-free, bilingual Arabic/English browser dashboard supports right-to-left and left-to-right layouts and shows twelve fictional candidate/role combinations. Arabic is the default; use the language controls to switch without resetting the selected profile or role. The data is generated by the Python Gap Analyzer, not calculated or fabricated in the browser. Select a candidate and role to explore required-skill coverage, matched and missing skills, evidence gaps, preferred skills, and priorities. The new bilingual profile demonstrates Arabic skill labels matching English requirements, with per-skill explanations and a separate evidence-present coverage measure. No real CVs, live AI services, API credentials, or accounts are used.
 
 To run locally from the root of this fork:
 
@@ -295,6 +305,125 @@ python -m examples.build_portfolio_demo --check
 ```
 
 The full multi-agent application remains separate from this intentionally offline demonstration.
+
+---
+
+## SkillGap AI 2.0 — Phase 1: explainable bilingual matching
+
+The existing Requirements Agent and Gap Analyzer share a versioned
+[English–Arabic skill taxonomy](agents/skill_taxonomy.py). It normalizes
+Unicode, Arabic diacritics and tatweel, and explicitly curated equivalent
+names. Unrecognized names remain literal; it does not infer equivalence
+from substring similarity, a related technology, or a broader concept.
+
+```mermaid
+flowchart LR
+    A[Structured CV skills] --> C[Canonical skill IDs]
+    B[Required and preferred job skills] --> C
+    C --> D[Deduplicate and match]
+    D --> E[Listed skill coverage]
+    D --> F[Evidence-present coverage]
+    D --> G[Per-requirement trace]
+```
+
+- **Listed skill coverage:** matched unique required skills / all unique
+  required skills. Preferred skills do not inflate the denominator.
+- **Evidence-present coverage:** matched required skills with a described
+  evidence item / all unique required skills. A bare evidence-map key for
+  an unlisted skill does not create a match.
+- **Explainability:** each requirement includes its original candidate
+  label, canonical concept, category, match method (exact, equivalent
+  name, or none), and evidence status. Existing output fields are retained.
+- **Conservative limits:** GitHub is not treated as Git, PostgreSQL is
+  not automatically SQL, and related AI concepts remain distinct. This is
+  terminology normalization, not embedding-based semantic search.
+
+### Reproducible matching evaluation
+
+Run `python -m examples.evaluate_matching`. The same generated report
+is displayed in the bilingual sample dashboard.
+
+| Synthetic skill-name benchmark (40 pairs) | Normalized exact-name baseline | Bilingual taxonomy |
+|---|---:|---:|
+| Equivalent pairs found (out of 20) | 4 | 18 |
+| Recall | 20% | 90% |
+| Precision | 100% | 100% |
+| F1 | 33.33% | 94.74% |
+| False equivalents (out of 20 distinct pairs) | 0 | 0 |
+
+This is a small authored **regression benchmark**, not a held-out test on
+real CVs. The 2 missed equivalent phrases are included in the report.
+The perfect precision on these 20 negative pairs is not a production
+guarantee. This benchmark does not evaluate NLP extraction, live LLMs,
+proficiency, hiring likelihood, demographic fairness, or candidate
+selection. The project is intended for self-guided learning, not
+automated hiring decisions.
+
+### Phase 2: source-grounded skill extraction
+
+Both LLM extraction agents now pass their proposed technical skills through
+a shared, local [source-span validator](agents/source_grounding.py) before
+the Gap Analyzer calculates coverage. The original LangGraph workflow and
+structured JSON fields remain usable.
+
+```mermaid
+flowchart TD
+    CV[CV text] --> P[Profile Analyzer proposals]
+    JD[Job advertisement] --> R[Requirements Agent proposals]
+    P --> V[Local source-span validation]
+    R --> V
+    CV --> V
+    JD --> V
+    V --> A[Accepted skill mentions and source spans]
+    V --> X[Excluded ambiguous or unsupported proposals]
+    A --> G[Deterministic Gap Analyzer]
+```
+
+- A candidate skill requires a positive name or recognized equivalent in
+  the original CV. A bare skill list is counted as listed only; the validator
+  replaces model-written evidence with an exact source clause containing an
+  explicit action cue. It is a described claim, not proof of competence.
+- Job skills need an explicit required/preferred cue in their clause or a
+  recognized preceding list heading. The source overrides a model's proposed
+  category; conflicts, alternatives, and ambiguous categories abstain.
+- `skill_sources` and `requirement_sources` are keyed by canonical skill;
+  their `quote`, `start`, and `end` preserve the original trimmed document
+  (Python Unicode code-point offsets). Inherited categories include a separate
+  `category_source` span. `grounding_summary` counts proposed, accepted,
+  and excluded skills; `gap_analysis.source_grounding` surfaces those counts.
+- Skill matching uses boundary-aware token phrases to avoid matching Git
+  inside GitHub or SQL inside PostgreSQL. Common negation, third-party
+  experience, and instruction-like clauses are excluded. The live agents
+  return a controlled failure when no candidate skills or mandatory
+  requirements can be grounded. Job text longer than 30,000 characters is
+  rejected before the provider call.
+
+**Evaluation:** `python -m examples.evaluate_grounding` reproduces 11
+authored synthetic source cases covering 35 proposed skill statuses.
+33/35 statuses match the labels; all 24 emitted source/heading spans round
+trip to the exact original text; no expected-excluded proposal was accepted
+in this small suite. Two misses are reported: an out-of-lexicon action phrase
+and an attached Arabic conjunction. The bilingual static demo includes the
+actual validator output, not a simulated LLM response.
+
+**Limits:** this is a rule-based NLP validation layer over model proposals,
+not a trained NER model or benchmark of live model extraction recall. A
+model may omit a genuine skill. Rules cannot resolve every negation,
+alternative, indirect phrase, nested section, or malicious instruction.
+Only the proposed technical-skill lists and associated coverage are checked;
+other model-generated fields (summary, education, experience, responsibilities)
+still rely on the existing structured extraction/supervisor. Source evidence
+can include sensitive CV text in the local application; it is not logged by
+this validator and no real CV is included in the public demo. The original
+live application still sends CV text to its configured provider and is not
+production-ready for sensitive data or automated hiring.
+
+### Next phases
+
+1. Explore optional embedding retrieval for suggestions, with an explicit
+   human review boundary; never silently elevate a similarity into a match.
+2. Improve learning-plan evidence, privacy, session boundaries, and
+   integration testing of the full graph.
 
 ---
 
@@ -315,9 +444,10 @@ Expected result:
 | Missing required skill | SQL |
 | Required skill coverage | 66.7% (2 of 3) |
 | Matching skill without evidence | ML |
+| Evidence-present coverage | 33.3% (1 of 3) |
 | Missing preferred skill | Docker |
 
-Coverage measures **skills listed in the candidate profile**, not verified proficiency or hiring probability. Evidence gaps are reported separately. Duplicate aliases count once; mandatory skills take precedence over preferred skills.
+Coverage measures **skills listed in the candidate profile**, not verified proficiency or hiring probability. Evidence gaps are reported separately. Evidence-present coverage uses the same required-skills denominator and counts only matched skills with nonempty evidence descriptions extracted from the CV; it is not independent verification of those descriptions. Duplicate aliases count once; mandatory skills take precedence over preferred skills.
 
 Run the regression tests after installing dependencies:
 
@@ -411,7 +541,8 @@ The completed analysis includes information such as:
 - matching skills
 - missing required skills
 - evidence gaps
-- skill coverage percentage
+- skill coverage percentage and evidence-present coverage
+- versioned per-requirement matching trace
 - priority skill gaps
 - recommended learning order
 - recommended portfolio project

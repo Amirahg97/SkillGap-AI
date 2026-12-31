@@ -1,51 +1,19 @@
-import re
-import unicodedata
 from typing import Any
 
+from agents.skill_retrieval import MODEL_VERSION, related_skills
+from agents.learning_roadmap import build_roadmap
 
-# ==========================================
-# 1. Skill Aliases
-# ==========================================
-
-SKILL_ALIASES = {
-    "apis": "api",
-    "rest api": "api",
-    "rest apis": "api",
-    "restful api": "api",
-    "llms": "llm",
-    "large language model": "llm",
-    "large language models": "llm",
-    "gen ai": "generative ai",
-    "genai": "generative ai",
-    "ml": "machine learning",
-    "natural language processing": "nlp",
-    "retrieval augmented generation": "rag",
-    "python programming": "python",
-    "scikit learn": "sklearn",
-}
+from agents.skill_taxonomy import (
+    MATCHING_POLICY,
+    SKILL_ALIASES,
+    normalize_skill,
+    normalize_surface,
+)
 
 
 # ==========================================
-# 2. Helper Functions
+# 1. Skill normalization and evidence helpers
 # ==========================================
-
-def normalize_skill(skill: Any) -> str:
-    """Normalize skill names before deterministic comparison."""
-
-    if not isinstance(skill, str):
-        return ""
-    normalized = unicodedata.normalize("NFKC", skill).casefold().strip()
-    normalized = normalized.replace("_", " ")
-    normalized = normalized.replace("-", " ")
-    normalized = re.sub(r"[^\w+#.]+", " ", normalized)
-    normalized = re.sub(r"\s+", " ", normalized).strip()
-
-    # Punctuation alone is not a skill. Preserve meaningful symbols in
-    # names such as C++, C#, .NET and Node.js.
-    if not any(character.isalnum() for character in normalized):
-        return ""
-    return SKILL_ALIASES.get(normalized, normalized)
-
 
 def unique_skills(skills: Any) -> list[str]:
     """Remove duplicate and empty skills while preserving display text."""
@@ -317,6 +285,37 @@ def gap_analyzer(state: dict) -> dict:
         1,
     )
 
+    # Evidence coverage uses the same required-skill denominator, never a
+    # model estimate. Nonempty extracted evidence is not independently verified.
+    supported_required = [
+        skill for skill in matching_required
+        if normalize_skill(skill) in supported_keys
+    ]
+    evidence_coverage = round(len(supported_required) / coverage_denominator * 100, 1)
+
+    candidate_labels = {normalize_skill(skill): skill for skill in candidate_skills}
+    match_trace = []
+    for category, requirements in (("required", required_skills), ("preferred", preferred_skills)):
+        for requirement in requirements:
+            key = normalize_skill(requirement)
+            candidate = candidate_labels.get(key)
+            match_type = "none"
+            status = "missing"
+            if candidate is not None:
+                match_type = (
+                    "exact" if normalize_surface(requirement) == normalize_surface(candidate)
+                    else "alias"
+                )
+                status = "evidence_present" if key in supported_keys else "listed_only"
+            match_trace.append({
+                "requirement": requirement,
+                "category": category,
+                "canonical_skill": key,
+                "candidate_skill": candidate,
+                "match_type": match_type,
+                "status": status,
+            })
+
     # ------------------------------------------
     # Priority Gaps
     # ------------------------------------------
@@ -397,6 +396,14 @@ def gap_analyzer(state: dict) -> dict:
         "skill_coverage":
             skill_coverage,
 
+        "evidence_coverage": evidence_coverage,
+        "evidence_coverage_details": {
+            "supported_required": len(supported_required),
+            "total_required": coverage_denominator,
+        },
+        "match_trace": match_trace,
+        "matching_policy": MATCHING_POLICY,
+
         "coverage_details": {
             "matched_required":
                 coverage_numerator,
@@ -405,6 +412,20 @@ def gap_analyzer(state: dict) -> dict:
                 coverage_denominator,
         },
     }
+
+    gap_analysis["semantic_model"] = MODEL_VERSION
+    gap_analysis["semantic_suggestions"] = [
+        {"requirement": requirement, "suggestions": related_skills(requirement, candidate_skills, supported_keys)}
+        for requirement in missing_required
+    ]
+    gap_analysis["learning_roadmap"] = build_roadmap(priority_gaps)
+
+    source_grounding = {}
+    for name, item in (("cv", candidate_profile), ("job", job_requirements)):
+        if isinstance(item.get("grounding_summary"), dict):
+            source_grounding[name] = item["grounding_summary"]
+    if source_grounding:
+        gap_analysis["source_grounding"] = source_grounding
 
     return {
         "gap_analysis": gap_analysis,
