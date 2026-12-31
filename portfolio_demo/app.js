@@ -89,6 +89,61 @@ function renderEvaluation() {
   }
 }
 
+function renderGrounding() {
+  const lab = SKILLGAP_DEMO.source_demo;
+  const evaluation = lab.evaluation;
+  setText("grounding-correct", evaluation.status_correct + "/" + evaluation.proposal_count);
+  setText("grounding-case-count", format("grounding_case_count", {count: evaluation.case_count}));
+  setText("grounding-spans", evaluation.span_integrity.passed + "/" + evaluation.span_integrity.total);
+  setText("grounding-false-accepts", evaluation.false_accepts);
+  setText("grounding-cv-text", lab.cv_text);
+  setText("grounding-job-text", lab.job_text);
+  setText("grounding-coverage", lab.report.skill_coverage + "%");
+  const sources = [
+    ["cv", lab.profile.skill_sources, lab.profile.grounding_summary],
+    ["job", lab.requirements.requirement_sources, lab.requirements.grounding_summary]
+  ];
+  for (const [kind, records, summary] of sources) {
+    const list = byId("grounding-" + kind + "-list");
+    list.replaceChildren();
+    for (const [skill, record] of Object.entries(records)) {
+      const item = document.createElement("li");
+      const heading = document.createElement("div");
+      heading.className = "grounding-item-heading";
+      const name = document.createElement("strong");
+      name.dir = "auto";
+      name.textContent = skill;
+      const badge = document.createElement("span");
+      badge.className = "trace-status " + record.status;
+      badge.textContent = translate("grounding_" + record.status);
+      heading.append(name, badge);
+      const quote = document.createElement("blockquote");
+      quote.dir = "auto";
+      quote.textContent = record.quote;
+      item.append(heading, quote);
+      if (record.category_source && record.category_source.quote !== record.quote) {
+        const context = document.createElement("small");
+        context.dir = "auto";
+        context.textContent = record.category_source.quote;
+        item.append(context);
+      }
+      list.append(item);
+    }
+    setText("grounding-" + kind + "-excluded", format("grounding_excluded", {
+      excluded: summary.excluded_count, total: summary.proposed_count
+    }));
+  }
+  const errors = byId("grounding-errors");
+  errors.replaceChildren();
+  for (const record of evaluation.errors) {
+    const li = document.createElement("li");
+    li.textContent = format("grounding_error", {skill: record.skill,
+      expected: translate("grounding_" + (record.expected === "excluded" ? "excluded_status" : record.expected)),
+      predicted: translate("grounding_" + (record.predicted === "excluded" ? "excluded_status" : record.predicted))});
+    errors.append(li);
+  }
+}
+
 function render() {
   const profile = SKILLGAP_DEMO.profiles.find((item) => item.id === byId("profile").value);
   const role = SKILLGAP_DEMO.roles.find((item) => item.id === byId("role").value);
@@ -105,6 +160,7 @@ function render() {
   }));
   renderTrace(result);
   renderEvaluation();
+  renderGrounding();
   const coverage = result.skill_coverage;
   setText("score", coverage + "%");
   byId("ring").style.background = `conic-gradient(var(--accent) ${coverage}%, #e3eae8 ${coverage}%)`;

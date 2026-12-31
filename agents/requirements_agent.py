@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, ValidationError
 
 from agents.gap_analyzer import normalize_skill, unique_skills
+from agents.source_grounding import MAX_SOURCE_CHARS, ground_job_skills
 
 
 # ==========================================
@@ -469,6 +470,12 @@ def requirements_agent(
         }
 
     description = description.strip()
+    if len(description) > MAX_SOURCE_CHARS:
+        return {
+            "job_requirements": {},
+            "requirements_error": "Job description exceeds the allowed grounding length.",
+            "review_stage": "requirements",
+        }
 
     # ------------------------------------------
     # Supervisor feedback
@@ -677,8 +684,16 @@ Expected output shape:
             )
 
         requirements = _model_to_dict(result)
-        if not any(requirements.values()):
-            raise ValueError("No requirements were extracted from the advertisement.")
+        grounded = ground_job_skills(
+            description, requirements["required_skills"], requirements["preferred_skills"]
+        )
+        if not grounded["required_skills"]:
+            return {
+                "job_requirements": {},
+                "requirements_error": "No explicitly mandatory proposed skills could be grounded in the advertisement.",
+                "review_stage": "requirements",
+            }
+        requirements.update(grounded)
 
         return {
             "job_requirements": requirements,

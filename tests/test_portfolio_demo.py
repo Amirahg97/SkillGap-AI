@@ -33,6 +33,13 @@ class PortfolioDemoTests(unittest.TestCase):
         self.assertGreater(report["taxonomy"]["recall"], report["surface_baseline"]["recall"])
         self.assertTrue(report["taxonomy_errors"])
 
+    def test_source_grounding_lab_is_generated_with_real_quotes(self):
+        lab = build_data()["source_demo"]
+        self.assertEqual(lab["evaluation"]["proposal_count"], 35)
+        self.assertEqual(lab["evaluation"]["status_correct"], 33)
+        self.assertEqual(lab["report"]["skill_coverage"], 50.0)
+        self.assertEqual(lab["profile"]["grounding_summary"]["excluded_count"], 2)
+
     def test_browser_assets_match_python_analyzer(self):
         self.assertEqual(OUTPUT.read_text(encoding="utf-8"), render_data())
 

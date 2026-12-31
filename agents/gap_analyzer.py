@@ -410,6 +410,13 @@ def gap_analyzer(state: dict) -> dict:
         },
     }
 
+    source_grounding = {}
+    for name, item in (("cv", candidate_profile), ("job", job_requirements)):
+        if isinstance(item.get("grounding_summary"), dict):
+            source_grounding[name] = item["grounding_summary"]
+    if source_grounding:
+        gap_analysis["source_grounding"] = source_grounding
+
     return {
         "gap_analysis": gap_analysis,
         "gap_error": None,

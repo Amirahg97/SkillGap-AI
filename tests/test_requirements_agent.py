@@ -73,7 +73,7 @@ class RequirementsAgentTests(unittest.TestCase):
     def test_required_takes_precedence_over_preferred_alias(self):
         result, _ = self.extract({"parsed": JobRequirements(
             required_skills=["ML"], preferred_skills=["Machine Learning", "Docker"]
-        )})
+        )}, job="ML required. Docker preferred.")
         self.assertEqual(result["job_requirements"]["preferred_skills"], ["Docker"])
 
     def test_empty_extraction_returns_controlled_error(self):

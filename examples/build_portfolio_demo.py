@@ -10,6 +10,7 @@ from pathlib import Path
 
 from agents.gap_analyzer import gap_analyzer
 from examples.evaluate_matching import evaluate_pairs
+from examples.evaluate_grounding import build_source_demo
 
 OUTPUT = Path(__file__).resolve().parents[1] / "portfolio_demo" / "results.js"
 
@@ -97,7 +98,7 @@ def build_data():
             if result["gap_error"]:
                 raise RuntimeError(result["gap_error"])
             results[profile["id"]][role["id"]] = result["gap_analysis"]
-    return {"profiles": PROFILES, "roles": ROLES, "results": results, "evaluation": evaluate_pairs()}
+    return {"profiles": PROFILES, "roles": ROLES, "results": results, "evaluation": evaluate_pairs(), "source_demo": build_source_demo()}
 
 
 def render_data():
@@ -117,7 +118,7 @@ def main():
     if args.check:
         if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != content:
             raise SystemExit("Portfolio demo data is outdated; regenerate it.")
-        print(f"Portfolio demo: all {len(PROFILES) * len(ROLES)} scenarios and the benchmark match the analyzer.")
+        print(f"Portfolio demo: all {len(PROFILES) * len(ROLES)} scenarios, matching benchmark and source-grounding lab match the analyzers.")
     else:
         OUTPUT.write_text(content, encoding="utf-8")
         print(f"Generated {len(PROFILES) * len(ROLES)} synthetic scenarios.")

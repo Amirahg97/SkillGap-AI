@@ -349,13 +349,70 @@ proficiency, hiring likelihood, demographic fairness, or candidate
 selection. The project is intended for self-guided learning, not
 automated hiring decisions.
 
+### Phase 2: source-grounded skill extraction
+
+Both LLM extraction agents now pass their proposed technical skills through
+a shared, local [source-span validator](agents/source_grounding.py) before
+the Gap Analyzer calculates coverage. The original LangGraph workflow and
+structured JSON fields remain usable.
+
+```mermaid
+flowchart TD
+    CV[CV text] --> P[Profile Analyzer proposals]
+    JD[Job advertisement] --> R[Requirements Agent proposals]
+    P --> V[Local source-span validation]
+    R --> V
+    CV --> V
+    JD --> V
+    V --> A[Accepted skill mentions and source spans]
+    V --> X[Excluded ambiguous or unsupported proposals]
+    A --> G[Deterministic Gap Analyzer]
+```
+
+- A candidate skill requires a positive name or recognized equivalent in
+  the original CV. A bare skill list is counted as listed only; the validator
+  replaces model-written evidence with an exact source clause containing an
+  explicit action cue. It is a described claim, not proof of competence.
+- Job skills need an explicit required/preferred cue in their clause or a
+  recognized preceding list heading. The source overrides a model's proposed
+  category; conflicts, alternatives, and ambiguous categories abstain.
+- `skill_sources` and `requirement_sources` are keyed by canonical skill;
+  their `quote`, `start`, and `end` preserve the original trimmed document
+  (Python Unicode code-point offsets). Inherited categories include a separate
+  `category_source` span. `grounding_summary` counts proposed, accepted,
+  and excluded skills; `gap_analysis.source_grounding` surfaces those counts.
+- Skill matching uses boundary-aware token phrases to avoid matching Git
+  inside GitHub or SQL inside PostgreSQL. Common negation, third-party
+  experience, and instruction-like clauses are excluded. The live agents
+  return a controlled failure when no candidate skills or mandatory
+  requirements can be grounded. Job text longer than 30,000 characters is
+  rejected before the provider call.
+
+**Evaluation:** `python -m examples.evaluate_grounding` reproduces 11
+authored synthetic source cases covering 35 proposed skill statuses.
+33/35 statuses match the labels; all 24 emitted source/heading spans round
+trip to the exact original text; no expected-excluded proposal was accepted
+in this small suite. Two misses are reported: an out-of-lexicon action phrase
+and an attached Arabic conjunction. The bilingual static demo includes the
+actual validator output, not a simulated LLM response.
+
+**Limits:** this is a rule-based NLP validation layer over model proposals,
+not a trained NER model or benchmark of live model extraction recall. A
+model may omit a genuine skill. Rules cannot resolve every negation,
+alternative, indirect phrase, nested section, or malicious instruction.
+Only the proposed technical-skill lists and associated coverage are checked;
+other model-generated fields (summary, education, experience, responsibilities)
+still rely on the existing structured extraction/supervisor. Source evidence
+can include sensitive CV text in the local application; it is not logged by
+this validator and no real CV is included in the public demo. The original
+live application still sends CV text to its configured provider and is not
+production-ready for sensitive data or automated hiring.
+
 ### Next phases
 
-1. Ground CV and job skill extraction in source passages with a broader
-   multilingual benchmark and safe handling of untrusted text.
-2. Explore optional embedding retrieval for suggestions, with an explicit
+1. Explore optional embedding retrieval for suggestions, with an explicit
    human review boundary; never silently elevate a similarity into a match.
-3. Improve learning-plan evidence, privacy, session boundaries, and
+2. Improve learning-plan evidence, privacy, session boundaries, and
    integration testing of the full graph.
 
 ---
