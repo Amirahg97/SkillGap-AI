@@ -29,9 +29,63 @@ function renderChips(id, items, variant = "") {
   for (const item of items) {
     const chip = document.createElement("span");
     chip.className = "chip " + variant;
-    chip.dir = "ltr";
+    chip.dir = "auto";
     chip.textContent = item;
     parent.append(chip);
+  }
+}
+
+function renderTrace(result) {
+  const body = byId("trace-body");
+  body.replaceChildren();
+  for (const item of result.match_trace) {
+    const row = document.createElement("tr");
+    const requirement = document.createElement("th");
+    requirement.scope = "row";
+    const label = document.createElement("bdi");
+    label.textContent = item.requirement;
+    const category = document.createElement("small");
+    category.textContent = translate("category_" + item.category);
+    requirement.append(label, category);
+    const candidate = document.createElement("td");
+    const candidateLabel = document.createElement("bdi");
+    candidateLabel.textContent = item.candidate_skill ?? "—";
+    candidate.append(candidateLabel);
+    const method = document.createElement("td");
+    method.textContent = translate("match_" + item.match_type);
+    const status = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "trace-status " + item.status;
+    badge.textContent = translate("status_" + item.status);
+    status.append(badge);
+    row.append(requirement, candidate, method, status);
+    body.append(row);
+  }
+}
+
+function renderEvaluation() {
+  const report = SKILLGAP_DEMO.evaluation;
+  const baseline = Math.round(report.surface_baseline.recall * 100);
+  const taxonomy = Math.round(report.taxonomy.recall * 100);
+  setText("benchmark-baseline", baseline + "%");
+  setText("benchmark-recall", taxonomy + "%");
+  setText("benchmark-false-positive", report.taxonomy.fp);
+  setText("benchmark-summary", format("benchmark_summary", {
+    total: report.case_count, positive: report.positive_count, negative: report.negative_count
+  }));
+  setText("benchmark-negative", format("negative_cases", {count: report.negative_count}));
+  byId("baseline-bar").style.width = baseline + "%";
+  byId("taxonomy-bar").style.width = taxonomy + "%";
+  const errors = byId("benchmark-errors");
+  errors.replaceChildren();
+  for (const error of report.taxonomy_errors) {
+    const item = document.createElement("li");
+    const candidate = document.createElement("bdi");
+    const requirement = document.createElement("bdi");
+    candidate.textContent = error.candidate;
+    requirement.textContent = error.requirement;
+    item.append(candidate, " ↔ ", requirement);
+    errors.append(item);
   }
 }
 
@@ -43,6 +97,14 @@ function render() {
   renderChips("candidate-skills", profile.skills);
   renderChips("role-skills", role.required_skills);
   setText("result-heading", format("result", {profile: translate("profile_" + profile.id), role: translate("role_" + role.id)}));
+  setText("evidence-score", result.evidence_coverage + "%");
+  byId("evidence-bar").style.width = result.evidence_coverage + "%";
+  setText("evidence-count", format("evidence_count", {
+    supported: result.evidence_coverage_details.supported_required,
+    total: result.evidence_coverage_details.total_required
+  }));
+  renderTrace(result);
+  renderEvaluation();
   const coverage = result.skill_coverage;
   setText("score", coverage + "%");
   byId("ring").style.background = `conic-gradient(var(--accent) ${coverage}%, #e3eae8 ${coverage}%)`;
@@ -73,7 +135,7 @@ function render() {
     priority.textContent = translate(gap.priority);
     const description = document.createElement("div");
     const heading = document.createElement("strong");
-    heading.dir = "ltr";
+    heading.dir = "auto";
     heading.textContent = gap.skill;
     const reason = document.createElement("p");
     reason.textContent = language === "ar" ? translate("reason_" + gap.priority) : gap.reason;
